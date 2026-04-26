@@ -1,8 +1,65 @@
 # claude-yandex-mail
 
+[![lint](https://github.com/nikarmontag-cmd/claude-yandex-mail/actions/workflows/lint.yml/badge.svg)](https://github.com/nikarmontag-cmd/claude-yandex-mail/actions/workflows/lint.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
+
 Плагин для **Claude Code** и **Claude Cowork**, превращающий Claude в почтового ассистента для Яндекс.Почты (включая Яндекс 360 для бизнеса с собственными доменами).
 
 A plugin for **Claude Code** and **Claude Cowork** that turns Claude into a mail assistant for Yandex Mail (including Yandex 360 for Business with custom domains).
+
+---
+
+## Demo
+
+```
+You: проверь почту
+
+Claude:
+Непрочитанных: 5
+
+🔴 NEEDS REPLY (2):
+  • [UID 1234] From Иванов И.И. <i.ivanov@example.com> · business
+    Запрос КП на отопление склада 800 м². Просит ответ до пятницы.
+  • [UID 1233] From accounting@bank.example · financial
+    Подтверждение платежа ожидает вашего согласия (дедлайн сегодня).
+
+🟡 SHOULD READ (1):
+  • [UID 1232] From notifications@stripe.com · notification
+    Получен платёж $1,250.00 от ООО Партнёр.
+
+⚪️ CAN IGNORE (2):
+  • LinkedIn — еженедельная сводка
+  • GitHub — Dependabot alert summary
+
+Recommendation: ответь Иванову первым — дедлайн в пятницу.
+
+You: ответь Иванову, что КП пришлю в среду
+Claude: [показывает черновик с подписью и логотипом]
+        Отправить?
+You: да
+Claude: ✓ Ответ отправлен на i.ivanov@example.com (тема: Re: Запрос КП ...)
+```
+
+## Architecture
+
+```mermaid
+sequenceDiagram
+    participant U as User
+    participant C as Claude (Code/Cowork)
+    participant S as check-inbox skill
+    participant M as MCP server (server.py)
+    participant Y as Yandex IMAP/SMTP
+
+    U->>C: "проверь почту"
+    C->>S: skill match
+    S->>M: get_unread_emails(limit=10)
+    M->>Y: UID SEARCH UNSEEN<br/>UID FETCH BODY.PEEK[]
+    Y-->>M: raw RFC822 messages
+    M-->>S: parsed (decoded subject, body, from)
+    S->>C: categorise + prioritise
+    C-->>U: structured triage
+```
 
 ---
 
@@ -57,10 +114,11 @@ claude plugin add /полный/путь/к/claude-yandex-mail
 **Claude Cowork:** упакуй в `.plugin` и перетащи в окно приложения:
 
 ```bash
-zip -r /tmp/claude-yandex-mail.plugin . \
-  -x 'server/venv/*' -x '.git/*' -x '*.DS_Store' -x '*.plugin'
-open /tmp
+./scripts/build-plugin.sh ~/Desktop
+# Создаст ~/Desktop/claude-yandex-mail.plugin
 ```
+
+Затем перетащи `.plugin` файл в окно Cowork.
 
 После установки — открой `/mcp` (в Claude Code), убедись что `yandex-mail` ✓ подключён, и попробуй: «проверь почту».
 
@@ -165,10 +223,11 @@ claude plugin add /full/path/to/claude-yandex-mail
 **Claude Cowork:** package as `.plugin` and drop into the app:
 
 ```bash
-zip -r /tmp/claude-yandex-mail.plugin . \
-  -x 'server/venv/*' -x '.git/*' -x '*.DS_Store' -x '*.plugin'
-open /tmp
+./scripts/build-plugin.sh ~/Desktop
+# Creates ~/Desktop/claude-yandex-mail.plugin
 ```
+
+Then drag the `.plugin` file into Cowork.
 
 After install, open `/mcp` (in Claude Code), confirm `yandex-mail` is ✓ connected, and try: "check my mail".
 
