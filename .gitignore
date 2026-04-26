@@ -1,0 +1,29 @@
+# Credentials
+server/.env
+
+# Python
+server/venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+
+# User-generated signature (created by setup script)
+assets/signature.html
+assets/signature.txt
+assets/logo.jpg
+assets/logo.png
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editors
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Plugin build artifacts
+*.plugin
+/tmp/

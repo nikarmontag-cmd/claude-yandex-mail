@@ -1,0 +1,9 @@
+{
+  "name": "claude-yandex-mail",
+  "version": "0.1.0",
+  "description": "Yandex Mail plugin for Claude Code / Claude Cowork — async IMAP/SMTP MCP server with 11 tools and 3 skills (inbox triage, compose with HTML signature, threaded replies). Yandex 360 for Business compatible.",
+  "keywords": ["yandex", "yandex-mail", "imap", "smtp", "mcp", "email", "russian", "cowork"],
+  "license": "MIT",
+  "homepage": "https://github.com/nikarmontag-cmd/claude-yandex-mail",
+  "repository": "https://github.com/nikarmontag-cmd/claude-yandex-mail"
+}
