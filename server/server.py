@@ -219,6 +219,48 @@ def _parse_fetch_response(lines: list[Any]) -> bytes | None:
 # ---------------------------------------------------------------------------
 
 
+async def _imap_connect() -> aioimaplib.IMAP4_SSL:
+    """Подключение и вход, до трёх попыток.
+
+    Если связь оборвалась сразу после приветствия, aioimaplib зависает так,
+    что его не прерывает даже asyncio.wait_for. Поэтому ждём через
+    asyncio.wait и бросаем зависшую попытку. Неверный пароль не повторяем.
+    """
+
+    async def hello_and_login(client: aioimaplib.IMAP4_SSL) -> Any:
+        await client.wait_hello_from_server()
+        return await client.login(YANDEX_EMAIL, YANDEX_APP_PASSWORD)
+
+    for _ in range(3):
+        client = aioimaplib.IMAP4_SSL(
+            host=IMAP_HOST,
+            port=IMAP_PORT,
+            ssl_context=_ssl_context(),
+            timeout=30,
+        )
+        attempt = asyncio.ensure_future(hello_and_login(client))
+        done, _ = await asyncio.wait({attempt}, timeout=10)
+        if not done:
+            attempt.cancel()
+            if client.protocol.transport:
+                client.protocol.transport.abort()
+            continue
+        try:
+            resp = attempt.result()
+        except (asyncio.TimeoutError, OSError, aioimaplib.AioImapException):
+            continue
+        if resp.result != "OK":
+            detail = b" ".join(
+                bytes(l) for l in resp.lines if isinstance(l, (bytes, bytearray))
+            ).decode("utf-8", errors="replace")
+            raise RuntimeError(f"IMAP login failed: {resp.result} {detail}")
+        return client
+    raise RuntimeError(
+        f"Яндекс Почта ({IMAP_HOST}) не отвечает, три попытки. "
+        "Проверьте интернет и VPN."
+    )
+
+
 @asynccontextmanager
 async def _imap_session(
     mailbox: str | None = "INBOX",
@@ -226,18 +268,8 @@ async def _imap_session(
     readonly: bool = False,
 ) -> AsyncIterator[aioimaplib.IMAP4_SSL]:
     _require_creds()
-    client = aioimaplib.IMAP4_SSL(
-        host=IMAP_HOST,
-        port=IMAP_PORT,
-        ssl_context=_ssl_context(),
-        timeout=30,
-    )
-    await client.wait_hello_from_server()
+    client = await _imap_connect()
     try:
-        login_resp = await client.login(YANDEX_EMAIL, YANDEX_APP_PASSWORD)
-        if login_resp.result != "OK":
-            raise RuntimeError(f"IMAP login failed: {login_resp.result}")
-
         if mailbox:
             encoded = _imap_utf7_encode(mailbox)
             # examine в aioimaplib 2.0.1 не всегда переводит state в SELECTED,
@@ -249,9 +281,14 @@ async def _imap_session(
                     f"Не удалось открыть папку {mailbox!r}: {sel_resp.result}"
                 )
         yield client
+    except asyncio.TimeoutError as exc:
+        raise RuntimeError(
+            "Яндекс Почта не ответила вовремя, операция могла не завершиться. "
+            "Проверьте результат, прежде чем повторять."
+        ) from exc
     finally:
         try:
-            await client.logout()
+            await asyncio.wait_for(client.logout(), 3)
         except Exception:
             pass
 
